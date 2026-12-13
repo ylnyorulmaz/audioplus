@@ -6,6 +6,8 @@ import {
   dbToGain
 } from './audio-settings.js';
 
+import { startUmx, stopUmx } from './umx-live.js';
+
 const processors = new Map();
 
 const LIMITER_ACTIVE = Object.freeze({ threshold: -1, knee: 0, ratio: 20, attack: 0.003, release: 0.12 });
@@ -124,6 +126,7 @@ async function stopProcessor(tabId, { notify = true } = {}) {
     return;
   }
 
+  stopUmx(processor);
   processors.delete(tabId);
   for (const track of processor.stream.getTracks()) {
     track.onended = null;
@@ -132,6 +135,7 @@ async function stopProcessor(tabId, { notify = true } = {}) {
 
   try {
     processor.source.disconnect();
+    processor.dryGain.disconnect();
     processor.analyser.disconnect();
     processor.bassMacro.disconnect();
     processor.midMacro.disconnect();
@@ -186,6 +190,7 @@ function applySettings(processor, incoming) {
   const settings = sanitizeSettings({ ...processor.settings, ...incoming });
   processor.settings = settings;
   const bypass = settings.bypass;
+  if (bypass && processor.umx) stopUmx(processor, 'Karaoke stopped: Bypass enabled.');
 
   smoothParam(processor.bassMacro.gain, bypass ? 0 : settings.bassDb, processor.context);
   smoothParam(processor.midMacro.gain, bypass ? 0 : settings.midDb, processor.context);
@@ -479,7 +484,9 @@ async function startProcessor(tabId, streamId, settings) {
     const masterGain = context.createGain();
     const peakLimiter = createCompressor(context, LIMITER_ACTIVE);
 
-    source.connect(analyser);
+    const dryGain = context.createGain();
+    source.connect(dryGain);
+    dryGain.connect(analyser);
     analyser.connect(bassMacro);
     bassMacro.connect(midMacro);
     midMacro.connect(trebleMacro);
@@ -511,6 +518,7 @@ async function startProcessor(tabId, streamId, settings) {
       context,
       stream,
       source,
+      dryGain,
       analyser,
       bassMacro,
       midMacro,
@@ -537,6 +545,7 @@ async function startProcessor(tabId, streamId, settings) {
         return;
       }
       if (context.state === 'closed') {
+        stopUmx(processor);
         processors.delete(tabId);
         notifyStatus(tabId, false, 'The browser audio processor closed unexpectedly.').catch(console.error);
       }
@@ -581,6 +590,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
+      case 'START_UMX': {
+        const processor = processors.get(message.tabId);
+        if (!processor) throw new Error('Turn Audio+ on first.');
+        startUmx(processor);
+        sendResponse({ok:true,status:processor.umxStatus}); return;
+      }
+      case 'STOP_UMX': {
+        const processor=processors.get(message.tabId);
+        if(processor) stopUmx(processor);
+        sendResponse({ok:true,status:processor?.umxStatus??{phase:'off',message:'Off'}});return;
+      }
+      case 'GET_UMX': {
+        const processor=processors.get(message.tabId);
+        sendResponse({ok:true,status:processor?.umxStatus??{phase:'off',message:'Off'}});return;
+      }
       case 'ANALYZE_AUDIO': {
         const processor = processors.get(message.tabId);
         if (!processor) throw new Error('Enable Audio+ before running Smart Fix.');
