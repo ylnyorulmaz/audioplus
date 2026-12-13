@@ -141,7 +141,7 @@ test('model store keeps verified weights local in IndexedDB', async () => {
 
 test('side panel has karaoke controls commented out while live AI module remains in tree', async () => {
   const html=await read('sidepanel.html'); const live=await read('v3-live.js');
-  assert.match(html,/Karaoke \/ AI Karaoke temporarily disabled/);
+  assert.doesNotMatch(html.replace(/<!--[^]*?-->/g, ''), /id="(?:karaokeZone|liveAiButton|vocalReductionSlider)"/);
   assert.match(html,/id="liveAiButton"/); assert.match(html,/data-vocal-preset="0"[^>]*>Off</);
   assert.match(live,/STOP_LIVE_AI_REQUEST/); assert.match(live,/Turn AI Karaoke Off/);
 });

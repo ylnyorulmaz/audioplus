@@ -72,7 +72,7 @@ test('side panel is an equalizer, not a goal picker (karaoke UI commented out)',
   assert.doesNotMatch(panel,/You're controlling/); assert.doesNotMatch(panel,/Current browser tab/);
   assert.match(panel,/id="toneHeading">Tone</); assert.match(panel,/id="spectrumHeading">Live spectrum</);
   assert.ok(panel.indexOf('id="spectrumPanel"') < panel.indexOf('id="toneZone"'));
-  assert.match(panel,/Karaoke \/ AI Karaoke temporarily disabled/);
+  assert.doesNotMatch(panel.replace(/<!--[^]*?-->/g, ''), /id="(?:karaokeZone|liveAiButton|vocalReductionSlider)"/);
   assert.doesNotMatch(panel,/<details class="mini-details tone-details">/);
   assert.match(js,/data-spectrum-always-on/);
 });
@@ -81,7 +81,7 @@ test('equalizer layout keeps spectrum and tone; karaoke section remains commente
   const panel=await read('sidepanel.html');
   assert.ok(panel.indexOf('spectrumPanel') < panel.indexOf('toneZone'));
   assert.ok(panel.indexOf('toneZone') < panel.indexOf('advancedPanel'));
-  assert.match(panel,/Karaoke \/ AI Karaoke temporarily disabled/);
+  assert.doesNotMatch(panel.replace(/<!--[^]*?-->/g, ''), /id="(?:karaokeZone|liveAiButton|vocalReductionSlider)"/);
   assert.match(panel,/id="karaokeZoneHeading">Karaoke</);
   assert.match(panel,/>10-band EQ</);
   assert.match(panel,/<details class="section fold"/);
@@ -105,7 +105,7 @@ test('Enable Audio+ still works when siteLabel is absent from side panel HTML', 
 
 test('Fast Karaoke controls are commented out in the public EQ-first UI', async () => {
   const panel=await read('sidepanel.html'); const controller=await read('popup.js');
-  assert.match(panel,/Karaoke \/ AI Karaoke temporarily disabled/);
+  assert.doesNotMatch(panel.replace(/<!--[^]*?-->/g, ''), /id="(?:karaokeZone|liveAiButton|vocalReductionSlider)"/);
   assert.match(panel,/data-vocal-preset="0"[^>]*>Off</);
   assert.match(controller,/Karaoke UI temporarily disabled/);
   assert.match(controller,/if \(els\.vocalSlider && els\.vocalValue\)/);
