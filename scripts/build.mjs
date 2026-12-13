@@ -37,6 +37,18 @@ await build({
   logLevel: 'info'
 });
 
+await build({
+  entryPoints: ['umx-worker-entry.js'],
+  bundle: true,
+  format: 'esm',
+  platform: 'browser',
+  target: ['chrome116'],
+  outfile: join(distDir, 'umx-worker.js'),
+  sourcemap: false,
+  minify: false,
+  logLevel: 'info'
+});
+
 const runtimeFiles = (await readdir(ortSourceDir)).filter((name) =>
   /^ort-wasm.*\.(?:wasm|mjs)$/.test(name)
 );

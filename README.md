@@ -38,6 +38,10 @@ npm test
 
 Then open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select this repository. Keep generated `dist/` and `vendor/` directories present when working on AI experimental paths.
 
+## Experimental Open-Unmix CPU lab
+
+Developer-only, separate from the public equalizer and MDX lab. See [OPEN_UNMIX.md](OPEN_UNMIX.md) for local model loading, benchmark instructions and current limits.
+
 ## Privacy
 
 Audio processing stays on-device. See [PRIVACY.md](PRIVACY.md).
