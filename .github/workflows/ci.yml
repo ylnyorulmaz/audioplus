@@ -21,6 +21,8 @@ jobs:
         run: |
           test -f dist/ai-karaoke-lab.js
           test -f dist/live-ai-worker.js
+          test -f dist/umx-worker.js
+          test -f vendor/ort/ort-wasm-simd-threaded.wasm
           test -f vendor/ort/ort-wasm-simd-threaded.jsep.wasm
       - name: Run release tests
         run: npm test
@@ -30,3 +32,4 @@ jobs:
           find scripts tests -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -n1 node --check
           node --check dist/ai-karaoke-lab.js
           node --check dist/live-ai-worker.js
+          node --check dist/umx-worker.js

@@ -64,7 +64,8 @@ $('run').onclick = async () => {
     let totalMs = 0, worst = 0, runs = 0;
     const started = performance.now();
     for (let i = 0; i < length; i += step) {
-      const left = decoded.left.slice(i, i+step), right = decoded.right.slice(i,i+step);
+      const end = Math.min(length, i + step);
+      const left = decoded.left.slice(i, end), right = decoded.right.slice(i, end);
       const block = await request({ type:'block', left,right }, [left.buffer,right.buffer]);
       if (token !== generation) return;
       totalMs += block.ms; worst = Math.max(worst,block.rtf); runs++;
