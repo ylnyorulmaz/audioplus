@@ -16,7 +16,7 @@ Current version: **0.16.1** (equalizer-first side panel).
 
 ## Experimental live AI Karaoke
 
-Open YouTube or YouTube Music, select Audio+ in the toolbar, and use **Karaoke → AI Karaoke · Open-Unmix**. Install the exact UMX-HQ model once from the inline file picker (or place model.onnx beside manifest.json in an unpacked build). The CPU-only worker processes the selected tab's live audio, with no MP3 upload. The ordinary EQ and volume remain in the audio path. This is buffered, experimental playback; video is not synchronized and older CPUs may fail the throughput gate, restoring normal audio. MDX and legacy Fast Karaoke controls remain disabled.
+Open YouTube or YouTube Music, select Audio+ in the toolbar, and use **Karaoke → AI Karaoke · Open-Unmix**. Install the exact UMX-HQ model once from the inline file picker (or place model.onnx beside manifest.json in an unpacked build). The CPU-only worker processes the selected tab's live audio, with no MP3 upload. The ordinary EQ and volume remain in the audio path. AI mode is buffered, experimental playback; video is not synchronized and older CPUs may fail the throughput gate, restoring normal audio. A 40 ms sample-aligned crossfade reduces AI block seams and adjustable vocal reduction defaults to 90%. Choose **Instant Karaoke · Video sync** for low-delay DSP center cancellation instead (less selective than AI). MDX remains disabled.
 
 ## Build and run locally
 

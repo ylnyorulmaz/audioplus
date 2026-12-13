@@ -55,8 +55,12 @@
 
     <section class="section karaoke-zone" aria-labelledby="karaokeComingSoonHeading">
       <div class="section-title" id="karaokeComingSoonHeading">Karaoke</div>
-      <button id="umxKaraokeButton" class="live-ai-button" type="button" aria-pressed="false" disabled>AI Karaoke · Open-Unmix</button>
-      <p id="umxStatus" class="live-ai-status" role="status" aria-live="polite">Play YouTube or YouTube Music. CPU-only; buffered audio.</p>
+      <button id="instantKaraokeButton" class="live-ai-button" type="button" aria-pressed="false" disabled>Instant Karaoke · Video sync</button>
+      <button id="umxKaraokeButton" class="live-ai-button" type="button" aria-pressed="false" disabled>AI Karaoke · Open-Unmix (buffered)</button>
+      <label class="control-group compact" for="umxStrength">AI vocal reduction <output id="umxStrengthValue" for="umxStrength">90%</output>
+        <input id="umxStrength" type="range" min="70" max="100" step="5" value="90">
+      </label>
+      <p id="umxStatus" class="live-ai-status" role="status" aria-live="polite">Instant mode keeps video sync; AI mode has audio delay.</p>
       <details id="umxSetup"><summary>Install model (one time)</summary>
         <p><a href="https://huggingface.co/MixDirective/open-unmix-umxhq-vocals-onnx/resolve/main/model.onnx" target="_blank" rel="noopener noreferrer">Download model.onnx (35.6 MB)</a>, then select it here.</p>
         <input id="umxModelFile" type="file" accept=".onnx" aria-label="Open-Unmix model">

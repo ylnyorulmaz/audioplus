@@ -21,7 +21,7 @@ class UmxCapture extends AudioWorkletProcessor {
         left.set(this.previous[0]);left.set(this.left,this.hop);
         right.set(this.previous[1]);right.set(this.right,this.hop);
         this.pending=true;
-        this.port.postMessage({type:'window',left,right},[left.buffer,right.buffer]);
+        this.port.postMessage({type:'window',left,right,endFrame:typeof currentFrame==='number'?currentFrame+i+1:null},[left.buffer,right.buffer]);
       }
       this.previous=[this.left,this.right];this.left=new Float32Array(this.hop);this.right=new Float32Array(this.hop);this.pos=0;
     }

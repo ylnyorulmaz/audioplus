@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {centerHop,resample,nextPlayback} from '../umx-live-buffer.js';
+import {centerHop,resample,nextPlayback,smoothInstrumental,normalizeStrength} from '../umx-live-buffer.js';
 const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
 test('centered live windows advance by exactly a half window',()=>{
   assert.deepEqual([...centerHop(Float32Array.from([0,1,2,3,4,5,6,7]),4)],[2,3,4,5]);
@@ -46,4 +46,35 @@ test('worklet emits overlapping stereo windows and fails closed on unacknowledge
   assert.deepEqual([...messages[1].left],[5,6,7,8,9,10,11,12]);
   assert.equal(feed([13,14,15,16],[23,24,25,26]),false);
   assert.equal(messages[2].type,'overflow');
+});
+
+test('crossfade uses the same sample positions and preserves exact hop length',()=>{
+  const a=Float32Array.from([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]);
+  const v=new Float32Array(16);
+  const first=smoothInstrumental(a,v,8,null,100,3);
+  assert.deepEqual([...first.output],[4,5,6,7,8,9,10,11]);
+  assert.deepEqual([...first.tail],[12,13,14]);
+  const b=Float32Array.from({length:16},(_,i)=>i+8);
+  const second=smoothInstrumental(b,v,8,first.tail,100,3);
+  assert.deepEqual([...second.output],[12,13,14,15,16,17,18,19]);
+  const changed=smoothInstrumental(new Float32Array(16),v,8,first.tail,100,3);
+  assert.equal(changed.output[0],12);
+  assert.ok(Math.abs(changed.output[1]-6.5)<1e-6);
+  assert.equal(changed.output[2],0);
+});
+test('strength control preserves part of the estimated vocal signal',()=>{
+  const instrumental=Float32Array.from({length:16},()=>0.25);
+  const vocals=Float32Array.from({length:16},()=>0.5);
+  const result=smoothInstrumental(instrumental,vocals,8,null,80,3);
+  assert.ok(result.output.every(x=>Math.abs(x-0.35)<1e-6));
+  assert.equal(normalizeStrength(200),100);assert.equal(normalizeStrength(-1),70);
+});
+test('video sync DSP mode is separate from buffered UMX',async()=>{
+  const html=(await read('sidepanel.html')).replace(/<!--[^]*?-->/g,'');
+  const host=await read('offscreen.js');
+  assert.match(html,/id="instantKaraokeButton"/);
+  assert.match(html,/id="umxStrength"/);
+  assert.match(host,/case 'START_INSTANT_KARAOKE'/);
+  assert.match(host,/processor.instantKaraoke=true/);
+  assert.match(host,/processor.umx\?\{\.\.\.settings,vocalReduction:0\}/);
 });

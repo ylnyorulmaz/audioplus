@@ -1,6 +1,6 @@
 import { UMX_HQ } from './umx-profile.js';
 import { loadUmxModel } from './umx-model-store.js';
-import { HOP_SECONDS, MAX_RTF, resample, centerHop, nextPlayback } from './umx-live-buffer.js';
+import { HOP_SECONDS, MAX_RTF, resample, smoothInstrumental, normalizeStrength, CROSSFADE_SECONDS, nextPlayback } from './umx-live-buffer.js';
 const MODEL_HOP=Math.round(UMX_HQ.sampleRate*HOP_SECONDS);
 let current=null;
 function ramp(param, value, ctx, at=ctx.currentTime) {
@@ -26,14 +26,16 @@ export function stopUmx(processor, reason='Off') {
   for(const source of s.sources) {try{source.stop();source.disconnect();}catch{}}
   if(processor.context.state!=='closed') ramp(processor.dryGain.gain,1,processor.context);
   processor.umxStatus={phase:'off',message:reason};
+  if(processor.context.state!=='closed')processor.refreshKaraokeDsp?.();
 }
 export function startUmx(processor) {
   if(processor.umx) return;
   if(processor.settings.bypass) throw new Error('Turn off Bypass first.');
   if(current && current!==processor) stopUmx(current,'Karaoke switched to another tab.');
   current=processor;
-  const s={worker:null,capture:null,wet:null,silent:null,sources:new Set(),next:null,timer:null,captureTimer:null,reject:null,started:0};
+  const s={worker:null,capture:null,wet:null,silent:null,sources:new Set(),tails:[null,null],next:null,timer:null,captureTimer:null,reject:null,started:0};
   processor.umx=s;
+  processor.refreshKaraokeDsp?.();
   processor.umxStatus={phase:'loading',message:'Loading local CPU model…'};
   const active=()=>processor.umx===s;
   const fail=e=>{if(active())stopUmx(processor,'Normal audio restored: '+(e?.message??String(e)));};
@@ -94,7 +96,11 @@ export function startUmx(processor) {
         const {result,rtf}=await infer(data.left,data.right,Math.ceil(HOP_SECONDS*1000));
         if(!active())return;
         const audio=ctx.createBuffer(2,hop,ctx.sampleRate);
-        for(let c=0;c<2;c++)audio.copyToChannel(resample(centerHop(result.instrumental[c],MODEL_HOP),hop),c);
+        for(let c=0;c<2;c++){
+          const smoothed=smoothInstrumental(result.instrumental[c],result.vocals[c],MODEL_HOP,s.tails[c],normalizeStrength(processor.umxStrength),Math.round(UMX_HQ.sampleRate*CROSSFADE_SECONDS));
+          s.tails[c]=smoothed.tail;
+          audio.copyToChannel(resample(smoothed.output,hop),c);
+        }
         const at=nextPlayback(ctx.currentTime,s.next);
         const source=ctx.createBufferSource();source.buffer=audio;source.connect(s.wet);
         s.sources.add(source);source.onended=()=>{s.sources.delete(source);source.disconnect();};
@@ -104,7 +110,8 @@ export function startUmx(processor) {
         }
         s.next=at+audio.duration;
         s.capture.port.postMessage('ack');
-        processor.umxStatus={phase:'live',message:'AI Karaoke on · CPU RTF '+rtf.toFixed(2)+' · buffered audio (audio may lag video)',rtf};
+        const delayMs=Number.isFinite(data.endFrame)?Math.max(0,Math.round((at-data.endFrame/ctx.sampleRate+1.5*hop/ctx.sampleRate)*1000)):null;
+        processor.umxStatus={phase:'live',message:'AI Karaoke on · CPU RTF '+rtf.toFixed(2)+(delayMs===null?'':' · ~'+delayMs+' ms buffer')+' · video not synchronized',rtf,delayMs};
       }catch(e){fail(e);}
     };
     processor.umxStatus={phase:'buffering',message:'Buffering live tab audio…'};

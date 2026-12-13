@@ -355,13 +355,20 @@ els.minimizeWindowButton.addEventListener('click', async () => { const win = awa
 els.closeWindowButton.addEventListener('click', async () => { const win = await chrome.windows.getCurrent(); if (win?.id) await chrome.windows.remove(win.id); });
 
 const umxButton=$('#umxKaraokeButton'), umxStatus=$('#umxStatus'), umxFile=$('#umxModelFile');
+const instantButton=$('#instantKaraokeButton'), umxStrength=$('#umxStrength');
 let umxPhase='off', umxBusy=false, umxPolling=false;
 function youtubeTarget() {return ['youtube.com','www.youtube.com','music.youtube.com','m.youtube.com'].includes(siteKey);}
 function renderUmx() {
   if(!umxButton)return;
-  const running=umxPhase!=='off';
+  const running=umxPhase!=='off'&&umxPhase!=='instant';
+  const instant=umxPhase==='instant';
+  if(instantButton){
+    instantButton.disabled=umxBusy||!youtubeTarget();
+    instantButton.textContent=instant?'Turn Instant Karaoke off':'Instant Karaoke · Video sync';
+    instantButton.setAttribute('aria-pressed',String(instant));
+  }
   umxButton.disabled=umxBusy||!youtubeTarget();
-  umxButton.textContent=running?'Turn AI Karaoke off':'AI Karaoke · Open-Unmix';
+  umxButton.textContent=running?'Turn AI Karaoke off':'AI Karaoke · Open-Unmix (buffered)';
   umxButton.setAttribute('aria-pressed',String(running));
   if(!youtubeTarget())umxStatus.textContent='Open YouTube or YouTube Music.';
 }
@@ -385,23 +392,30 @@ umxFile?.addEventListener('change',async()=>{
   catch(e){$('#umxModelStatus').textContent=e.message;}
   finally{umxFile.disabled=false;umxFile.value='';}
 });
-umxButton?.addEventListener('click',async()=>{
+umxStrength?.addEventListener('input',()=>{
+  $('#umxStrengthValue').value=umxStrength.value+'%';
+  if(activeTab?.id&&state.enabled)send({target:'offscreen',type:'SET_UMX_STRENGTH',tabId:activeTab.id,strength:Number(umxStrength.value)}).catch(()=>{});
+});
+async function toggleKaraoke(mode){
   if(umxBusy||!youtubeTarget())return;
   umxBusy=true;renderUmx();
   try{
-    if(umxPhase!=='off'){
+    const isActive=mode==='instant'?umxPhase==='instant':umxPhase!=='off'&&umxPhase!=='instant';
+    if(isActive){
       const response=await send({type:'STOP_UMX',tabId:activeTab.id});
       if(!response?.ok)throw new Error(response?.error??'Could not stop karaoke.');
       umxPhase='off';umxStatus.textContent='Off';
     }else{
       if(!state.enabled)await enableAudio();
-      const response=await send({type:'START_UMX',tabId:activeTab.id});
+      const response=await send({type:mode==='instant'?'START_INSTANT_KARAOKE':'START_UMX',tabId:activeTab.id,strength:Number(umxStrength?.value??90)});
       if(!response?.ok)throw new Error(response?.error??'Could not start karaoke.');
       umxPhase=response.status.phase;umxStatus.textContent=response.status.message;
     }
   }catch(e){umxStatus.textContent=e.message;umxPhase='off';}
   finally{umxBusy=false;renderUmx();}
-});
+}
+umxButton?.addEventListener('click',()=>toggleKaraoke('ai'));
+instantButton?.addEventListener('click',()=>toggleKaraoke('instant'));
 if(umxButton){
   hasUmxModel().then(saved=>{if(saved)$('#umxModelStatus').textContent='Model saved locally.';}).catch(()=>{});
   setInterval(pollUmx,500);
