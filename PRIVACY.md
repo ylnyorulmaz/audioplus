@@ -8,11 +8,9 @@ Audio+ processes browser audio locally on the user's device.
 - Equalizer, enhancement, preset, and site-profile settings.
 - Short-lived local measurements used by Smart Fix and the live spectrum.
 
-## Karaoke status
+## Experimental AI Karaoke
 
-**Karaoke / Vocal Reduction and AI Karaoke are Work in progress / Coming soon.** They are not enabled in the current public UI.
-
-When those features ship, related privacy details (local DSP, optional local AI model storage, and any first-use model download) will be updated here before store submission. Until then, Audio+ does not expose karaoke controls and does not request Hugging Face host access in the shipped manifest.
+Open-Unmix karaoke can be enabled explicitly for a selected YouTube or YouTube Music tab. Captured audio is processed in memory on the device by a bundled single-thread CPU/WASM inference worker. Audio is not uploaded. The optional ONNX model is selected from a local file and stored in IndexedDB, or placed in the unpacked extension folder. The download link opens Hugging Face only when clicked; Audio+ requests no Hugging Face host permission and does not fetch remote executable code or model weights automatically.
 
 ## Where processing happens
 

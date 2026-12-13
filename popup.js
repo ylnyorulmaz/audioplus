@@ -6,7 +6,7 @@ import {
 } from './audio-settings.js';
 import { BUILTIN_PRESETS, presetMatches, presetSnapshot } from './presets.js';
 import { getTargetTab } from './target-tab.js';
-import { readUmxModel, saveUmxModel } from './umx-model-store.js';
+import { hasUmxModel, saveUmxModel } from './umx-model-store.js';
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -370,14 +370,18 @@ async function pollUmx() {
   umxPolling=true;
   try {
     const response=await send({target:'offscreen',type:'GET_UMX',tabId:activeTab.id});
-    if(response?.ok){umxPhase=response.status.phase;umxStatus.textContent=response.status.message;}
+    if(response?.ok){
+      const phase=response.status.phase;
+      if(phase!=='off'||umxPhase!=='off'||response.status.message!=='Off')umxStatus.textContent=response.status.message;
+      umxPhase=phase;
+    }
   }catch{umxPhase='off';}
   finally{umxPolling=false;renderUmx();}
 }
 umxFile?.addEventListener('change',async()=>{
   const file=umxFile.files?.[0];if(!file)return;
   umxFile.disabled=true;
-  try{await saveUmxModel(await file.arrayBuffer());$('#umxModelStatus').textContent='Model verified and saved. Ready to start.';}
+  try{if(file.size!==35623512)throw new Error('Choose the exact 35.6 MB UMX-HQ model.onnx.');await saveUmxModel(await file.arrayBuffer());$('#umxModelStatus').textContent='Model verified and saved. Ready to start.';}
   catch(e){$('#umxModelStatus').textContent=e.message;}
   finally{umxFile.disabled=false;umxFile.value='';}
 });
@@ -399,7 +403,7 @@ umxButton?.addEventListener('click',async()=>{
   finally{umxBusy=false;renderUmx();}
 });
 if(umxButton){
-  readUmxModel().then(bytes=>{if(bytes)$('#umxModelStatus').textContent='Model saved locally.';}).catch(()=>{});
+  hasUmxModel().then(saved=>{if(saved)$('#umxModelStatus').textContent='Model saved locally.';}).catch(()=>{});
   setInterval(pollUmx,500);
 }
 

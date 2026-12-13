@@ -28,3 +28,22 @@ test('live inference routes captured tab audio through existing EQ and stops on 
   assert.match(live,/s.worker\?\.terminate/);assert.match(live,/ramp\(processor.dryGain.gain,1/);
   assert.match(worklet,/if\(this.pending\)/);assert.match(bg,/music.youtube.com/);
 });
+
+test('worklet emits overlapping stereo windows and fails closed on unacknowledged work',async()=>{
+  const vm=await import('node:vm');
+  let Capture;const messages=[];
+  class AudioWorkletProcessor{constructor(){this.port={postMessage:m=>messages.push(m)};}}
+  vm.runInNewContext(await read('umx-capture-worklet.js'),{AudioWorkletProcessor,registerProcessor:(_name,C)=>{Capture=C;},Float32Array});
+  const c=new Capture({processorOptions:{hop:4}});
+  const feed=(l,r)=>c.process([[Float32Array.from(l),Float32Array.from(r)]],[[new Float32Array(l.length)]]);
+  assert.equal(feed([1,2,3,4],[11,12,13,14]),true);
+  assert.equal(messages.length,0);
+  assert.equal(feed([5,6,7,8],[15,16,17,18]),true);
+  assert.deepEqual([...messages[0].left],[1,2,3,4,5,6,7,8]);
+  assert.deepEqual([...messages[0].right],[11,12,13,14,15,16,17,18]);
+  c.port.onmessage({data:'ack'});
+  assert.equal(feed([9,10,11,12],[19,20,21,22]),true);
+  assert.deepEqual([...messages[1].left],[5,6,7,8,9,10,11,12]);
+  assert.equal(feed([13,14,15,16],[23,24,25,26]),false);
+  assert.equal(messages[2].type,'overflow');
+});

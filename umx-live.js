@@ -14,6 +14,7 @@ export function stopUmx(processor, reason='Off') {
   processor.umx=null;
   if(current===processor) current=null;
   clearTimeout(s.timer);
+  clearTimeout(s.captureTimer);
   s.reject?.(new Error('Stopped'));
   s.worker?.terminate();
   if(s.capture) {
@@ -31,7 +32,7 @@ export function startUmx(processor) {
   if(processor.settings.bypass) throw new Error('Turn off Bypass first.');
   if(current && current!==processor) stopUmx(current,'Karaoke switched to another tab.');
   current=processor;
-  const s={worker:null,capture:null,wet:null,silent:null,sources:new Set(),next:null,timer:null,reject:null,started:0};
+  const s={worker:null,capture:null,wet:null,silent:null,sources:new Set(),next:null,timer:null,captureTimer:null,reject:null,started:0};
   processor.umx=s;
   processor.umxStatus={phase:'loading',message:'Loading local CPU model…'};
   const active=()=>processor.umx===s;
@@ -79,10 +80,16 @@ export function startUmx(processor) {
     s.wet=ctx.createGain();s.wet.gain.value=0;
     s.wet.connect(processor.analyser);
     s.capture.connect(s.silent);s.silent.connect(ctx.destination);
+    const armCaptureWatchdog=()=>{
+      clearTimeout(s.captureTimer);
+      s.captureTimer=setTimeout(()=>fail(new Error('Live audio capture stalled.')),2000);
+    };
+    s.capture.onprocessorerror=()=>fail(new Error('AudioWorklet failed.'));
     s.capture.port.onmessage=async({data})=>{
       if(!active())return;
       if(data.type==='overflow')return fail(new Error('CPU could not keep up.'));
       if(data.type!=='window')return;
+      armCaptureWatchdog();
       try{
         const {result,rtf}=await infer(data.left,data.right,Math.ceil(HOP_SECONDS*1000));
         if(!active())return;
@@ -97,10 +104,11 @@ export function startUmx(processor) {
         }
         s.next=at+audio.duration;
         s.capture.port.postMessage('ack');
-        processor.umxStatus={phase:'live',message:'AI Karaoke on · CPU RTF '+rtf.toFixed(2)+' · buffered audio (video may lag)',rtf};
+        processor.umxStatus={phase:'live',message:'AI Karaoke on · CPU RTF '+rtf.toFixed(2)+' · buffered audio (audio may lag video)',rtf};
       }catch(e){fail(e);}
     };
     processor.umxStatus={phase:'buffering',message:'Buffering live tab audio…'};
+    armCaptureWatchdog();
     processor.source.connect(s.capture);
   })().catch(fail);
 }

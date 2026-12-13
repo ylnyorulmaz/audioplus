@@ -19,6 +19,15 @@ export async function saveUmxModel(bytes) {
     });
   } finally { db.close(); }
 }
+export async function hasUmxModel() {
+  const db=await openDb();
+  try {
+    return await new Promise((resolve,reject)=>{
+      const req=db.transaction('models','readonly').objectStore('models').count('vocals');
+      req.onsuccess=()=>resolve(req.result>0);req.onerror=()=>reject(req.error);
+    });
+  }finally{db.close();}
+}
 export async function readUmxModel() {
   const db=await openDb();
   try {
@@ -32,7 +41,9 @@ export async function loadUmxModel() {
   const local=await readUmxModel();
   if(local) return local;
   // Optional manually installed model in the unpacked extension folder.
-  const response=await fetch(chrome.runtime.getURL('model.onnx'),{cache:'no-store'});
+  let response;
+  try{response=await fetch(chrome.runtime.getURL('model.onnx'),{cache:'no-store'});}
+  catch{throw new Error('Select model.onnx in the Karaoke panel first.');}
   if(!response.ok) throw new Error('Select model.onnx in the Karaoke panel first.');
   const bytes=await response.arrayBuffer();
   if(bytes.byteLength!==UMX_HQ.bytes) throw new Error('Select the correct UMX-HQ model.onnx.');
