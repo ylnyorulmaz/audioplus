@@ -223,6 +223,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ ok: true, state: next }); return;
       }
 
+      case 'START_UMX': {
+        const tab=await chrome.tabs.get(message.tabId);
+        const host=siteKeyFromUrl(tab.url);
+        if(!['youtube.com','www.youtube.com','music.youtube.com','m.youtube.com'].includes(host)) throw new Error('Open YouTube or YouTube Music first.');
+        const result=await sendToOffscreen({type:'START_UMX',tabId:message.tabId});
+        sendResponse(result);return;
+      }
+      case 'STOP_UMX': {
+        const result=await sendToOffscreen({type:'STOP_UMX',tabId:message.tabId});
+        sendResponse(result);return;
+      }
       case 'STOP_CAPTURE': {
         await sendToOffscreen({ type: 'STOP_CAPTURE', tabId: message.tabId });
         const next = await writeTabState(message.tabId, { enabled: false, error: null }, { persist: false, siteKey: message.siteKey });
@@ -349,6 +360,8 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
   if (!siteKey) return;
 
   try {
+    const current = await getSessionState(tabId);
+    if(current?.enabled && !['youtube.com','www.youtube.com','music.youtube.com','m.youtube.com'].includes(siteKey)) await sendToOffscreen({type:'STOP_UMX',tabId});
     await syncTabSiteContext(tabId, siteKey);
   } catch (error) {
     console.warn('[Audio+] navigation profile sync failed', error);

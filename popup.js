@@ -6,6 +6,7 @@ import {
 } from './audio-settings.js';
 import { BUILTIN_PRESETS, presetMatches, presetSnapshot } from './presets.js';
 import { getTargetTab } from './target-tab.js';
+import { hasUmxModel, saveUmxModel } from './umx-model-store.js';
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -353,6 +354,59 @@ els.advancedPanel?.addEventListener('toggle', () => pollSpectrum());
 els.minimizeWindowButton.addEventListener('click', async () => { const win = await chrome.windows.getCurrent(); if (win?.id) await chrome.windows.update(win.id, { state: 'minimized' }); });
 els.closeWindowButton.addEventListener('click', async () => { const win = await chrome.windows.getCurrent(); if (win?.id) await chrome.windows.remove(win.id); });
 
+const umxButton=$('#umxKaraokeButton'), umxStatus=$('#umxStatus'), umxFile=$('#umxModelFile');
+let umxPhase='off', umxBusy=false, umxPolling=false;
+function youtubeTarget() {return ['youtube.com','www.youtube.com','music.youtube.com','m.youtube.com'].includes(siteKey);}
+function renderUmx() {
+  if(!umxButton)return;
+  const running=umxPhase!=='off';
+  umxButton.disabled=umxBusy||!youtubeTarget();
+  umxButton.textContent=running?'Turn AI Karaoke off':'AI Karaoke · Open-Unmix';
+  umxButton.setAttribute('aria-pressed',String(running));
+  if(!youtubeTarget())umxStatus.textContent='Open YouTube or YouTube Music.';
+}
+async function pollUmx() {
+  if(!umxButton||!activeTab?.id||umxBusy||umxPolling)return;
+  umxPolling=true;
+  try {
+    const response=await send({target:'offscreen',type:'GET_UMX',tabId:activeTab.id});
+    if(response?.ok){
+      const phase=response.status.phase;
+      if(phase!=='off'||umxPhase!=='off'||response.status.message!=='Off')umxStatus.textContent=response.status.message;
+      umxPhase=phase;
+    }
+  }catch{umxPhase='off';}
+  finally{umxPolling=false;renderUmx();}
+}
+umxFile?.addEventListener('change',async()=>{
+  const file=umxFile.files?.[0];if(!file)return;
+  umxFile.disabled=true;
+  try{if(file.size!==35623512)throw new Error('Choose the exact 35.6 MB UMX-HQ model.onnx.');await saveUmxModel(await file.arrayBuffer());$('#umxModelStatus').textContent='Model verified and saved. Ready to start.';}
+  catch(e){$('#umxModelStatus').textContent=e.message;}
+  finally{umxFile.disabled=false;umxFile.value='';}
+});
+umxButton?.addEventListener('click',async()=>{
+  if(umxBusy||!youtubeTarget())return;
+  umxBusy=true;renderUmx();
+  try{
+    if(umxPhase!=='off'){
+      const response=await send({type:'STOP_UMX',tabId:activeTab.id});
+      if(!response?.ok)throw new Error(response?.error??'Could not stop karaoke.');
+      umxPhase='off';umxStatus.textContent='Off';
+    }else{
+      if(!state.enabled)await enableAudio();
+      const response=await send({type:'START_UMX',tabId:activeTab.id});
+      if(!response?.ok)throw new Error(response?.error??'Could not start karaoke.');
+      umxPhase=response.status.phase;umxStatus.textContent=response.status.message;
+    }
+  }catch(e){umxStatus.textContent=e.message;umxPhase='off';}
+  finally{umxBusy=false;renderUmx();}
+});
+if(umxButton){
+  hasUmxModel().then(saved=>{if(saved)$('#umxModelStatus').textContent='Model saved locally.';}).catch(()=>{});
+  setInterval(pollUmx,500);
+}
+
 buildPresetButtons(); buildEqControls(); buildSpectrumBars();
 
 (async () => {
@@ -360,5 +414,6 @@ buildPresetButtons(); buildEqControls(); buildSpectrumBars();
   if (!activeTab?.id) throw new Error('No browser tab selected for Audio+.');
   siteKey = siteKeyFromUrl(activeTab.url ?? '');
   await refreshState();
+  renderUmx(); await pollUmx();
   if (!isCapturable(activeTab)) setMessage('Audio+ cannot capture Chrome internal or restricted pages.', 'warning');
 })().catch(showError);

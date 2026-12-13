@@ -14,19 +14,9 @@ Current version: **0.16.1** (equalizer-first side panel).
 - Presets and per-site profiles
 - Bypass / Reset
 
-## Karaoke — work in progress (coming soon)
+## Experimental live AI Karaoke
 
-**Fast Karaoke**, **AI Karaoke**, and **AI Lab** are **not enabled in the current public UI**. They are marked **Work in progress / Coming soon**.
-
-Related code and tests may still exist in the repository so the feature can be re-enabled later. Do not treat store copy, screenshots, or the live side panel as shipping karaoke today.
-
-Planned directions (not product promises yet):
-
-- Fast Karaoke: lightweight stereo center / vocal reduction DSP
-- AI Karaoke: local ONNX / WebGPU instrumental separation for capable devices
-- AI Lab: advanced local file diagnostics
-
-Until karaoke ships again, use Tone, EQ, Dialogue, Night Mode, and Smart Fix for everyday listening.
+Open YouTube or YouTube Music, select Audio+ in the toolbar, and use **Karaoke → AI Karaoke · Open-Unmix**. Install the exact UMX-HQ model once from the inline file picker (or place model.onnx beside manifest.json in an unpacked build). The CPU-only worker processes the selected tab's live audio, with no MP3 upload. The ordinary EQ and volume remain in the audio path. This is buffered, experimental playback; video is not synchronized and older CPUs may fail the throughput gate, restoring normal audio. MDX and legacy Fast Karaoke controls remain disabled.
 
 ## Build and run locally
 
