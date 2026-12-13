@@ -11,3 +11,7 @@ Before release: verify real model inference and memory on old CPU Chrome, compar
 ## Experimental live tab mode
 
 The regular Audio+ side panel now has an AI Karaoke toggle for YouTube / YouTube Music. Install model.onnx locally once using its file picker; the pinned model is stored in IndexedDB. Alternatively place the exact model beside manifest.json. No server or audio upload. A dedicated worker processes one-second windows advancing every 500 ms, retaining the center 500 ms and feeding the existing EQ graph. A one-in-flight queue and CPU deadline stop processing and restore normal sound on overload. Video sync is not implemented. The earlier file lab remains optional for diagnostics; no separate page is necessary for tab playback. Actual browser and older CPU testing remain required.
+
+### Playback continuity and video mode
+
+Live AI now blends adjacent predictions over 40 ms at identical audio sample positions without changing the 500 ms output duration. A 70–100% vocal-reduction control (default 90%) leaves a little estimated vocal signal if full subtraction damages instruments. The displayed buffer delay is an estimate based on the AudioContext capture clock, not measured physical A/V latency. AI still cannot preserve video synchronization with this noncausal model. Instant Karaoke uses local DSP center cancellation without the AI block buffer and keeps the existing EQ; the modes are mutually exclusive.

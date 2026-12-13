@@ -23,3 +23,29 @@ export function nextPlayback(now, next) {
   if (next < now + 0.01) throw new Error('Audio buffer underrun.');
   return next;
 }
+
+export const CROSSFADE_SECONDS = 0.04;
+export function normalizeStrength(value) {
+  const n=Number(value);
+  return Number.isFinite(n)?Math.max(70,Math.min(100,n)):90;
+}
+// Consecutive overlapping windows estimate the same PCM samples differently.
+// Blend the previous prediction's look-ahead with the current block at the
+// same sample positions. No inserted, removed or duplicated playback samples.
+export function smoothInstrumental(instrumental,vocals,hop,previousTail,strength=90,fadeSamples=Math.round(hop*0.08)) {
+  if(instrumental.length!==2*hop||vocals.length!==2*hop)throw new Error('Invalid UMX stereo stem window.');
+  const start=Math.floor(hop/2),end=start+hop;
+  const fade=Math.max(0,Math.min(fadeSamples,hop,2*hop-end));
+  const remaining=1-normalizeStrength(strength)/100;
+  const mixAt=i=>instrumental[i]+remaining*vocals[i];
+  const output=new Float32Array(hop),tail=new Float32Array(fade);
+  for(let i=0;i<hop;i++){
+    const current=mixAt(start+i);
+    if(previousTail&&i<fade&&i<previousTail.length){
+      const w=fade===1?1:0.5-0.5*Math.cos(Math.PI*i/(fade-1));
+      output[i]=previousTail[i]*(1-w)+current*w;
+    }else output[i]=current;
+  }
+  for(let i=0;i<fade;i++)tail[i]=mixAt(end+i);
+  return {output,tail};
+}

@@ -223,11 +223,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ ok: true, state: next }); return;
       }
 
+      case 'START_INSTANT_KARAOKE':
       case 'START_UMX': {
         const tab=await chrome.tabs.get(message.tabId);
         const host=siteKeyFromUrl(tab.url);
         if(!['youtube.com','www.youtube.com','music.youtube.com','m.youtube.com'].includes(host)) throw new Error('Open YouTube or YouTube Music first.');
-        const result=await sendToOffscreen({type:'START_UMX',tabId:message.tabId});
+        const result=await sendToOffscreen({type:message.type,tabId:message.tabId,strength:message.strength});
         sendResponse(result);return;
       }
       case 'STOP_UMX': {

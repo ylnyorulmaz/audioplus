@@ -7,6 +7,7 @@ import {
 } from './audio-settings.js';
 
 import { startUmx, stopUmx } from './umx-live.js';
+import { normalizeStrength } from './umx-live-buffer.js';
 
 const processors = new Map();
 
@@ -186,11 +187,21 @@ function applyVocalReduction(processor, settings) {
   smoothParam(reducer.midPresence.gain, active ? -aggressive * VOCAL_PRESENCE_CUT_DB : 0, processor.context);
 }
 
+function refreshKaraokeDsp(processor) {
+  const settings=processor.settings;
+  // Never apply center cancellation a second time to the AI-separated audio.
+  const effective=processor.umx?{...settings,vocalReduction:0}:
+    processor.instantKaraoke?{...settings,vocalReduction:82,keepBass:true}:settings;
+  applyVocalReduction(processor,effective);
+}
 function applySettings(processor, incoming) {
   const settings = sanitizeSettings({ ...processor.settings, ...incoming });
   processor.settings = settings;
   const bypass = settings.bypass;
-  if (bypass && processor.umx) stopUmx(processor, 'Karaoke stopped: Bypass enabled.');
+  if (bypass && (processor.umx || processor.instantKaraoke)) {
+    processor.instantKaraoke=false;
+    stopUmx(processor, 'Karaoke stopped: Bypass enabled.');
+  }
 
   smoothParam(processor.bassMacro.gain, bypass ? 0 : settings.bassDb, processor.context);
   smoothParam(processor.midMacro.gain, bypass ? 0 : settings.midDb, processor.context);
@@ -200,7 +211,7 @@ function applySettings(processor, incoming) {
   const dialogueAmount = bypass ? 0 : settings.dialogueBoost / 100;
   smoothParam(processor.dialogueMudCut.gain, -2 * dialogueAmount, processor.context);
   smoothParam(processor.dialoguePresence.gain, 3 * dialogueAmount, processor.context);
-  applyVocalReduction(processor, settings);
+  refreshKaraokeDsp(processor);
 
   processor.smartFixFilters.forEach((filter, index) => {
     const gain = !bypass && settings.smartFixEnabled ? settings.smartFixBands[index] : 0;
@@ -532,9 +543,12 @@ async function startProcessor(tabId, streamId, settings) {
       nightCompressor,
       masterGain,
       peakLimiter,
+      instantKaraoke:false,
+      umxStrength:90,
       settings: sanitizeSettings(DEFAULT_SETTINGS)
     };
 
+    processor.refreshKaraokeDsp=()=>refreshKaraokeDsp(processor);
     processors.set(tabId, processor);
     applySettings(processor, settings ?? {});
 
@@ -593,12 +607,30 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       case 'START_UMX': {
         const processor = processors.get(message.tabId);
         if (!processor) throw new Error('Turn Audio+ on first.');
+        if(processor.settings.bypass)throw new Error('Turn off Bypass first.');
+        processor.instantKaraoke=false;
+        processor.umxStrength=normalizeStrength(message.strength);
         startUmx(processor);
         sendResponse({ok:true,status:processor.umxStatus}); return;
       }
+      case 'START_INSTANT_KARAOKE': {
+        const processor=processors.get(message.tabId);
+        if(!processor)throw new Error('Turn Audio+ on first.');
+        if(processor.settings.bypass)throw new Error('Turn off Bypass first.');
+        stopUmx(processor);
+        processor.instantKaraoke=true;
+        refreshKaraokeDsp(processor);
+        processor.umxStatus={phase:'instant',message:'Instant Karaoke on · video sync · center cancellation'};
+        sendResponse({ok:true,status:processor.umxStatus});return;
+      }
+      case 'SET_UMX_STRENGTH': {
+        const processor=processors.get(message.tabId);
+        if(processor)processor.umxStrength=normalizeStrength(message.strength);
+        sendResponse({ok:true});return;
+      }
       case 'STOP_UMX': {
         const processor=processors.get(message.tabId);
-        if(processor) stopUmx(processor);
+        if(processor){processor.instantKaraoke=false;stopUmx(processor);refreshKaraokeDsp(processor);}
         sendResponse({ok:true,status:processor?.umxStatus??{phase:'off',message:'Off'}});return;
       }
       case 'GET_UMX': {
